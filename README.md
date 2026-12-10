@@ -55,7 +55,7 @@ The exe isn't signed: the first time Windows SmartScreen may complain, *More inf
 3. **Panoramica**: at the top, what is still to load to cover last month (card statement, account and PayPal movements, payslip, a bill that should have arrived), then the month you pick against the 12 before, where the money goes (click a category to go down a level), where you can cut back, budgets, the savings goal. **Confronti**, **Casa e bollette**, **Auto**, **Stipendio**, **Mutuo**, **Etichette**, **Detrazioni 730**: one page each.
 4. **Movimenti**: search, filter, fix the category of one movement (rules leave it alone from then on), add a tag. **Categorie e regole**: categories, their icons ([Material Symbols](https://fonts.google.com/icons) names) and the rules.
 
-Your data lives in one folder (the SQLite database `money.db` and the filed PDFs): `%LOCALAPPDATA%\Money` for the exe, next to it for the portable one, `data/` (ignored by git) from the source code. Copy that folder to keep a backup; **Importa** opens it.
+Your data lives in one folder (the SQLite database `money.db` and the filed PDFs): `%LOCALAPPDATA%\Money` for the exe, next to it for the portable one, `data/` (ignored by git) from the source code. The environment variable `MONEY_DATA` points both at a folder of your choice. Copy that folder to keep a backup; **Importa** opens it.
 
 ### How it works
 
@@ -115,7 +115,7 @@ L'exe non è firmato: la prima volta Windows SmartScreen può lamentarsi, *Ulter
 3. **Panoramica**: in alto, cosa manca da caricare per coprire il mese scorso (estratto della carta, movimenti del conto e di PayPal, busta paga, una bolletta che doveva arrivare), poi il mese che scegli contro i 12 prima, dove vanno i soldi (clic su una categoria per scendere di livello), dove puoi limitarti, i budget, l'obiettivo di risparmio. **Confronti**, **Casa e bollette**, **Auto**, **Stipendio**, **Mutuo**, **Etichette**, **Detrazioni 730**: una pagina ciascuno.
 4. **Movimenti**: cerca, filtra, correggi la categoria di un singolo movimento (le regole poi non lo toccano più), aggiungi un'etichetta. **Categorie e regole**: categorie, icone (nomi di [Material Symbols](https://fonts.google.com/icons)) e regole.
 
-I tuoi dati stanno in una cartella (il database SQLite `money.db` e i PDF archiviati): `%LOCALAPPDATA%\Money` per l'exe, accanto all'exe per quello portatile, `data/` (che git ignora) dal codice sorgente. Per un backup copia quella cartella; **Importa** la apre.
+I tuoi dati stanno in una cartella (il database SQLite `money.db` e i PDF archiviati): `%LOCALAPPDATA%\Money` per l'exe, accanto all'exe per quello portatile, `data/` (che git ignora) dal codice sorgente. La variabile d'ambiente `MONEY_DATA` li porta tutti e due su una cartella a scelta. Per un backup copia quella cartella; **Importa** la apre.
 
 ### Come funziona
 

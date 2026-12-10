@@ -2,6 +2,7 @@
 pywebview bridge, a direct call into Python in this process. No server, no port, no browser: nothing leaves this PC.
   Money.bat (pythonw desktop.py)   from the repo: works on data/
   Money.exe                        data in %LOCALAPPDATA%\\Money, or next to the exe if Money.ini is there (portable)
+  either one                       in the folder named by the MONEY_DATA environment variable, if set
 """
 import ctypes, os, sys, winreg
 from pathlib import Path
