@@ -7,7 +7,7 @@ pywebview bridge, a direct call into Python in this process. No server, no port,
 import ctypes, os, sys, winreg
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 FROZEN = getattr(sys, "frozen", False)
 UI = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "ui"
 EXE_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).parent
