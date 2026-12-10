@@ -36,33 +36,33 @@
 ### What it doesn't do
 
 - It doesn't connect to your bank. No credentials, no open banking: you download the statements, Money reads them.
-- It doesn't send your data anywhere. No cloud, no account, Streamlit's telemetry switched off, the page reachable only from your own PC. The one exception is optional and yours: `drive.py` copies the PDFs and a backup to your own Google Drive and can fetch bill attachments from your Gmail, with your own Google client, only if you set it up.
+- It doesn't send your data anywhere. No cloud, no account, no telemetry, and no server either: the window calls Python directly, inside the app, without opening a single port. The one exception is optional and yours: `drive.py` copies the PDFs and a backup to your own Google Drive and can fetch bill attachments from your Gmail, with your own Google client, only if you set it up.
 - It doesn't read every bank in the world: only the formats above, for now. A new one is a reader function in `money.py`, checked against the totals the document prints.
 - It isn't in English yet: the interface speaks Italian.
-- It isn't one click yet: today it runs on Python. A Windows app of its own, with a window you drop the files on, is on its way (`desktop.py`).
 - It doesn't give financial advice. It tells you where the money went; getting it back is up to you.
 
 ### Download
 
-1. Install [Python](https://www.python.org/downloads/) 3.12 or newer (tick *Add python.exe to PATH*).
-2. Download the code: *Code* → *Download ZIP*, and unzip it in a folder that stays put. Or `git clone https://github.com/davide-mariotti/Money.git`.
-3. Double-click `Money.bat`. The first time it creates `.venv` and installs what it needs (a few minutes), then the browser opens on http://localhost:8599.
+- **[Money.exe](https://github.com/davide-mariotti/Money/releases/latest/download/Money.exe)**: the app, Windows 10 or 11, 64-bit. Nothing to install: double-click it and its window opens. Your data goes in `%LOCALAPPDATA%\Money`.
+- **[Money-portable.zip](https://github.com/davide-mariotti/Money/releases/latest/download/Money-portable.zip)**: the same exe with a `Money.ini` next to it: the data stays in a `data` folder beside the exe (a USB stick, a synced folder).
+
+The exe isn't signed: the first time Windows SmartScreen may complain, *More info* → *Run anyway*. The window is WebView2, already part of Windows 11 and of an up-to-date Windows 10.
 
 ### How to use it
 
-1. Put the PDFs and CSV files in `data/nuovi/`, or drag them into **Importa**. They are read, checked and filed at every start. Money starts from 1 January 2020.
+1. Drag the PDFs and CSV files onto the window, or click the box in **Importa** to pick them. Money reads, checks and files a copy: your files stay where they are. Files put by hand in the `nuovi` folder of the data are read at every start. Money starts from 1 January 2020.
 2. **Da categorizzare**: one row per unknown merchant. Pick a category: it becomes a rule. Shorten the rule to make it broader (`coffeevending` instead of `abcdefghijcoffeevendingcity`).
-3. **Panoramica**: the month you pick against the 12 before, where the money goes (click a category to go down a level), where you can cut back, budgets, the savings goal. **Confronti**, **Casa e bollette**, **Auto**, **Stipendio**, **Mutuo**, **Etichette**, **Detrazioni 730**: one page each.
+3. **Panoramica**: at the top, what is still to load to cover last month (card statement, account and PayPal movements, payslip, a bill that should have arrived), then the month you pick against the 12 before, where the money goes (click a category to go down a level), where you can cut back, budgets, the savings goal. **Confronti**, **Casa e bollette**, **Auto**, **Stipendio**, **Mutuo**, **Etichette**, **Detrazioni 730**: one page each.
 4. **Movimenti**: search, filter, fix the category of one movement (rules leave it alone from then on), add a tag. **Categorie e regole**: categories, their icons ([Material Symbols](https://fonts.google.com/icons) names) and the rules.
 
-Your data lives in `data/` (the SQLite database `money.db` and the filed PDFs), which git ignores. Copy that folder to keep a backup.
+Your data lives in one folder (the SQLite database `money.db` and the filed PDFs): `%LOCALAPPDATA%\Money` for the exe, next to it for the portable one, `data/` (ignored by git) from the source code. Copy that folder to keep a backup; **Importa** opens it.
 
 ### How it works
 
 1. Each reader in `money.py` recognises its document from the text, pulls out the movements and verifies them against what the document prints: the statement's total, the balances, the bill's total and consumption, the payslip's net pay.
 2. Movements go into SQLite with an id made of account, date, description and amount, so importing again, or two statements that overlap, never duplicates.
 3. Categories come from rules: the merchant's name, cleaned of codes and numbers (`AmazonNu7yy7tt4Luxembourg` becomes `amazonluxembourg`), contains the rule; the longest rule wins. Rules starting with `#` look at the original text, for customer codes and policy numbers.
-4. The pages are built with [Streamlit](https://streamlit.io) and Plotly from the database each time you open them. A mortgage instalment is split into interest (spending) and capital (savings) on the fly; the database keeps the real line.
+4. The window is WebView2 through [pywebview](https://pywebview.flowrl.com). Each page is built in Python from the database every time it changes and drawn with Plotly; the window asks for it through pywebview's bridge, a direct call inside the same process: no web server, no port, no browser. A mortgage instalment is split into interest (spending) and capital (savings) on the fly; the database keeps the real line.
 
 ### Build from source
 
@@ -70,7 +70,7 @@ Your data lives in `data/` (the SQLite database `money.db` and the filed PDFs), 
 .venv\Scripts\python test_money.py
 ```
 
-checks the readers and the rules on synthetic documents, never on real statements. The new window: `.venv\Scripts\python desktop.py` from the folder, `build.bat` for `dist\Money.exe` (PyInstaller). The icons come from `assets/make-icons.py`.
+checks the readers and the rules on synthetic documents, never on real statements, and that every page builds on an empty database. From the source code (Python 3.12+): `Money.bat` creates `.venv` the first time and opens the window on `data/`; `build.bat` makes `dist\Money.exe` and `dist\Money-portable.zip` (PyInstaller). The icons come from `assets/make-icons.py`.
 
 ### Support
 
@@ -78,7 +78,7 @@ If Money found the subscription you'd forgotten about, you can [buy me a coffee 
 
 ### License
 
-[MIT](LICENSE). The libraries keep their own licenses: Streamlit (Apache-2.0), Plotly and pdfplumber (MIT), pikepdf (MPL-2.0), pywebview (BSD); the Inter, Geist and Instrument Serif fonts are under the SIL Open Font License.
+[MIT](LICENSE). The libraries keep their own licenses: pandas (BSD-3-Clause), Plotly and pdfplumber (MIT), pikepdf (MPL-2.0), pywebview (BSD-3-Clause); the Inter font is under the SIL Open Font License, the Material Symbols icons under Apache-2.0.
 
 ---
 
@@ -96,33 +96,33 @@ If Money found the subscription you'd forgotten about, you can [buy me a coffee 
 ### Cosa non fa
 
 - Non si collega alla banca. Niente credenziali, niente open banking: gli estratti li scarichi tu, Money li legge.
-- Non manda i tuoi dati da nessuna parte. Niente cloud, niente account, telemetria di Streamlit spenta, la pagina raggiungibile solo dal tuo PC. L'unica eccezione è facoltativa e tua: `drive.py` copia i PDF e un backup sul tuo Google Drive e può prendere gli allegati delle bollette da Gmail, con il tuo client Google, solo se lo configuri.
+- Non manda i tuoi dati da nessuna parte. Niente cloud, niente account, niente telemetria, e nemmeno un server: la finestra chiama Python direttamente, dentro l'app, senza aprire nessuna porta. L'unica eccezione è facoltativa e tua: `drive.py` copia i PDF e un backup sul tuo Google Drive e può prendere gli allegati delle bollette da Gmail, con il tuo client Google, solo se lo configuri.
 - Non legge tutte le banche del mondo: per ora i formati qui sopra. Uno nuovo è una funzione di lettura in `money.py`, controllata sui totali che il documento stampa.
 - Non parla ancora inglese: l'interfaccia è in italiano.
-- Non è ancora a un clic: oggi gira con Python. Un'app per Windows tutta sua, con una finestra su cui trascinare i file, è in arrivo (`desktop.py`).
 - Non dà consigli finanziari. Ti dice dove sono finiti i soldi; riprenderli tocca a te.
 
 ### Scaricarlo
 
-1. Installa [Python](https://www.python.org/downloads/) 3.12 o più recente (spunta *Add python.exe to PATH*).
-2. Scarica il codice: *Code* → *Download ZIP*, e scompattalo in una cartella che non sposti. Oppure `git clone https://github.com/davide-mariotti/Money.git`.
-3. Doppio clic su `Money.bat`. La prima volta crea `.venv` e installa quello che serve (qualche minuto), poi si apre il browser su http://localhost:8599.
+- **[Money.exe](https://github.com/davide-mariotti/Money/releases/latest/download/Money.exe)**: l'app, Windows 10 o 11 a 64 bit. Niente da installare: doppio clic e si apre la sua finestra. I dati vanno in `%LOCALAPPDATA%\Money`.
+- **[Money-portable.zip](https://github.com/davide-mariotti/Money/releases/latest/download/Money-portable.zip)**: lo stesso exe con un `Money.ini` accanto: i dati restano in una cartella `data` vicino all'exe (una chiavetta, una cartella sincronizzata).
+
+L'exe non è firmato: la prima volta Windows SmartScreen può lamentarsi, *Ulteriori informazioni* → *Esegui comunque*. La finestra è WebView2, già dentro Windows 11 e Windows 10 aggiornato.
 
 ### Come si usa
 
-1. Metti i PDF e i CSV in `data/nuovi/`, o trascinali in **Importa**. A ogni avvio vengono letti, controllati e archiviati. Money parte dal 1° gennaio 2020.
+1. Trascina i PDF e i CSV sulla finestra, o clicca il riquadro in **Importa** per sceglierli. Money legge, controlla e archivia una copia: i tuoi file restano dove sono. I file messi a mano nella cartella `nuovi` dei dati vengono letti a ogni avvio. Money parte dal 1° gennaio 2020.
 2. **Da categorizzare**: una riga per ogni esercente sconosciuto. Scegli una categoria: diventa una regola. Accorcia la regola per renderla più generica (`coffeevending` invece di `abcdefghijcoffeevendingcitta`).
-3. **Panoramica**: il mese che scegli contro i 12 prima, dove vanno i soldi (clic su una categoria per scendere di livello), dove puoi limitarti, i budget, l'obiettivo di risparmio. **Confronti**, **Casa e bollette**, **Auto**, **Stipendio**, **Mutuo**, **Etichette**, **Detrazioni 730**: una pagina ciascuno.
+3. **Panoramica**: in alto, cosa manca da caricare per coprire il mese scorso (estratto della carta, movimenti del conto e di PayPal, busta paga, una bolletta che doveva arrivare), poi il mese che scegli contro i 12 prima, dove vanno i soldi (clic su una categoria per scendere di livello), dove puoi limitarti, i budget, l'obiettivo di risparmio. **Confronti**, **Casa e bollette**, **Auto**, **Stipendio**, **Mutuo**, **Etichette**, **Detrazioni 730**: una pagina ciascuno.
 4. **Movimenti**: cerca, filtra, correggi la categoria di un singolo movimento (le regole poi non lo toccano più), aggiungi un'etichetta. **Categorie e regole**: categorie, icone (nomi di [Material Symbols](https://fonts.google.com/icons)) e regole.
 
-I tuoi dati stanno in `data/` (il database SQLite `money.db` e i PDF archiviati), che git ignora. Per un backup copia quella cartella.
+I tuoi dati stanno in una cartella (il database SQLite `money.db` e i PDF archiviati): `%LOCALAPPDATA%\Money` per l'exe, accanto all'exe per quello portatile, `data/` (che git ignora) dal codice sorgente. Per un backup copia quella cartella; **Importa** la apre.
 
 ### Come funziona
 
 1. Ogni funzione di lettura in `money.py` riconosce il suo documento dal testo, ne tira fuori i movimenti e li verifica su quello che il documento stampa: il totale dell'estratto, i saldi, il totale e i consumi della bolletta, il netto della busta paga.
 2. I movimenti finiscono in SQLite con un identificativo fatto di conto, data, descrizione e importo, quindi reimportare, o due estratti che si sovrappongono, non duplica mai.
 3. Le categorie vengono dalle regole: il nome dell'esercente, ripulito da codici e numeri (`AmazonNu7yy7tt4Luxembourg` diventa `amazonluxembourg`), contiene la regola; vince la regola più lunga. Le regole che iniziano con `#` guardano il testo originale, per codici cliente e numeri di polizza.
-4. Le pagine sono fatte con [Streamlit](https://streamlit.io) e Plotly, dal database, ogni volta che le apri. Una rata del mutuo viene divisa al volo in interessi (spesa) e capitale (risparmio); nel database resta la riga vera.
+4. La finestra è WebView2 tramite [pywebview](https://pywebview.flowrl.com). Ogni pagina è costruita in Python dal database a ogni cambiamento e disegnata con Plotly; la finestra la chiede col ponte di pywebview, una chiamata diretta dentro lo stesso processo: niente server web, niente porte, niente browser. Una rata del mutuo viene divisa al volo in interessi (spesa) e capitale (risparmio); nel database resta la riga vera.
 
 ### Compilarlo
 
@@ -130,7 +130,7 @@ I tuoi dati stanno in `data/` (il database SQLite `money.db` e i PDF archiviati)
 .venv\Scripts\python test_money.py
 ```
 
-controlla le funzioni di lettura e le regole su documenti sintetici, mai su estratti veri. La finestra nuova: `.venv\Scripts\python desktop.py` dalla cartella, `build.bat` per `dist\Money.exe` (PyInstaller). Le icone le genera `assets/make-icons.py`.
+controlla le funzioni di lettura e le regole su documenti sintetici, mai su estratti veri, e che ogni pagina si costruisca su un database vuoto. Dal codice sorgente (Python 3.12+): `Money.bat` crea `.venv` la prima volta e apre la finestra su `data/`; `build.bat` crea `dist\Money.exe` e `dist\Money-portable.zip` (PyInstaller). Le icone le genera `assets/make-icons.py`.
 
 ### Supporto
 
@@ -138,4 +138,4 @@ Se Money ti ha fatto ritrovare l'abbonamento di cui ti eri dimenticato, puoi [of
 
 ### Licenza
 
-[MIT](LICENSE). Le librerie hanno le loro licenze: Streamlit (Apache-2.0), Plotly e pdfplumber (MIT), pikepdf (MPL-2.0), pywebview (BSD); i font Inter, Geist e Instrument Serif sono sotto SIL Open Font License.
+[MIT](LICENSE). Le librerie hanno le loro licenze: pandas (BSD-3-Clause), Plotly e pdfplumber (MIT), pikepdf (MPL-2.0), pywebview (BSD-3-Clause); il font Inter è sotto SIL Open Font License, le icone Material Symbols sotto Apache-2.0.

@@ -1,44 +1,21 @@
 <!doctype html>
-<html>
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<!-- no network: everything comes from this folder or from Python, in this process -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-inline' 'unsafe-eval'; style-src file: 'unsafe-inline'; font-src file: data:; img-src file: data:">
 <title>Money</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="glow" aria-hidden="true"></div>
-<header class="top">
-  <div class="brand"><span class="logo" id="logo"></span>Money<span class="chip" id="version"></span></div>
-  <span class="spacer"></span>
-  <span class="pill" id="local"></span>
-  <button class="icon-btn" id="openFolder"></button>
-</header>
-<main class="wrap">
-  <section class="hero">
-    <p class="kicker" id="kicker"></p>
-    <h1 id="title"></h1>
-    <div class="chips" id="facts"></div>
-  </section>
-  <section class="sec">
-    <div class="drop spot reveal" id="drop">
-      <span class="icon-tile big-tile" id="dropIcon"></span>
-      <b id="dropTitle"></b>
-      <p id="dropText"></p>
-      <button class="btn btn-primary" id="pick" type="button"></button>
-    </div>
-    <div class="results" id="results"></div>
-  </section>
-  <section class="kpis" id="kpis"></section>
-  <section class="sec">
-    <div class="sec-head" id="fmtHead"></div>
-    <div class="chips" id="formats"></div>
-    <p class="note" id="fmtNote"></p>
-  </section>
-  <footer id="footer"></footer>
-</main>
-<script src="icons.js"></script>
+<aside>
+  <div class="brand"><span class="logo ms">account_balance_wallet</span>Money</div>
+  <nav id="nav"></nav>
+  <p class="hint local"><span class="ms">lock</span> 100% locale · nessun dato online</p>
+</aside>
+<main id="main"><div class="page"><p class="hint">Apro Money…</p></div></main>
+<div class="bar-busy"></div>
 <script src="app.js"></script>
 </body>
 </html>

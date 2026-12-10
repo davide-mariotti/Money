@@ -1033,6 +1033,74 @@ def pace(db, months=12):
     return (round(sum(v for _, v in rows) / len(rows), 2), len(rows)) if rows else (0.0, 0)
 
 
+FETCH = {"Conto": "scarica la Lista movimenti (CSV)", "PayPal": "esporta l'attività (CSV)",
+         "Revolut": "scarica l'estratto (CSV)", "Hype": "scarica la lista movimenti (PDF)"}
+
+
+def todo(db, today=None):
+    """What is still to load for Money to cover last month in full: [(icon, what, note, ok)], missing first.
+    Card statements and payslips by month (plus the 13th/14th if one came the same month a year before), the account's
+    quarterly statement, exports by how far they reach, bills by when the next one should have been issued.
+    A source quiet for 4 months (an account no longer used, a replaced card) is left out."""
+    from datetime import date, timedelta
+    today = today or date.today()
+    end = today.replace(day=1) - timedelta(days=1)  # last day of last month
+    month, gone = end.isoformat()[:7], (end - timedelta(days=120)).isoformat()
+    day = lambda d: f"{int(d[8:10])} {MESI3[int(d[5:7]) - 1]}"
+    name = lambda m: MESI[int(m[5:7]) - 1] + ("" if m[:4] == month[:4] else f" {m[:4]}")
+    both = lambda xs: " e ".join(filter(None, [", ".join(xs[:-1]), xs[-1]]))
+
+    def after(last):  # 'YYYY-MM' of the months after `last` up to last month
+        y, m, out = int(last[:4]), int(last[5:7]), []
+        while f"{y}-{m:02d}" < month:
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+            out.append(f"{y}-{m:02d}")
+        return out
+
+    out, files = [], [n for n, in db.execute("SELECT name FROM files")]
+    cards = sorted(n for n in files if n.endswith("_nexi.pdf"))
+    if cards and cards[-1] >= gone[:7]:
+        miss = [name(m) for m in after(cards[-1])]
+        out.append(("credit_card", "Carta Nexi", f"manca l'estratto di {both(miss)}" if miss else f"estratto di {name(month)} caricato", not miss))
+    slips = [json.loads(d) for d, in db.execute("SELECT data FROM payslips")]
+    monthly = sorted(s["period"] for s in slips if s["kind"] == "mese")
+    if monthly and monthly[-1] >= gone[:7]:
+        have = {(s["period"], s["kind"]) for s in slips}
+        extra = {s["kind"] for s in slips if s["period"] == f"{end.year - 1}-{end.month:02d}" and s["kind"] in ("tredicesima", "quattordicesima")}
+        miss = ([f"la busta di {both([name(m) for m in after(monthly[-1])])}"] if after(monthly[-1]) else []) + \
+               [f"la {k}" for k in sorted(extra) if (month, k) not in have]
+        out.append(("work", "Busta paga", f"manca {both(miss)}" if miss else f"busta di {name(month)} caricata", not miss))
+    saved = {p.name: p.stat().st_mtime for p in DATA.rglob("*.csv")}
+    for acc, last in db.execute("SELECT account, MAX(date) FROM tx WHERE account NOT LIKE 'Nexi%' GROUP BY account").fetchall():
+        names = [n for n, in db.execute("SELECT name FROM files WHERE account=?", (acc,))]
+        # ponytail: an export counts up to the day its CSV was saved (no movements in its last days still covers them);
+        # an export of an old period saved today would pass too
+        reach = max([last] + [date.fromtimestamp(saved[n]).isoformat() for n in names if n in saved])
+        if reach < gone:
+            continue
+        miss = [] if reach >= end.isoformat() else [next((v for k, v in FETCH.items() if acc.startswith(k)), "caricali")]
+        if acc.startswith("Conto") and any(n.endswith("_conto.pdf") for n in names):
+            q = end.month - end.month % 3  # last month of the last quarter that is over
+            y, q = (end.year - 1, 4) if q == 0 else (end.year, q // 3)
+            if f"{y}-Q{q}_conto.pdf" not in names:
+                miss.append(f"manca l'estratto del {q}° trimestre")
+        out.append(("payments" if acc == "PayPal" else "account_balance" if acc.startswith("Conto") else "account_balance_wallet",
+                    acc, " · ".join([f"movimenti fino al {day(reach)}"] + miss), not miss))
+    bills = [json.loads(d) for d, in db.execute("SELECT data FROM bills")]
+    for kind, ic in (("luce", "lightbulb"), ("gas", "local_fire_department"), ("acqua", "water_drop")):
+        b = max((b for b in bills if b["kind"] == kind and b["qty"]), key=lambda b: b["end"], default=None)
+        if not b or (today - date.fromisoformat(b["end"])).days > 365:
+            continue
+        s, e, i = (date.fromisoformat(b[k]) for k in ("start", "end", "issued"))
+        nxt = i + (e - s) + timedelta(days=1)  # next period as long as this one, issued as long after its end
+        ok = today < nxt + timedelta(days=7)
+        out.append((ic, f"Bolletta {kind}", f"l'ultima arriva al {day(b['end'])} · la prossima "
+                    + (f"verso il {day(nxt.isoformat())}" if ok else f"doveva arrivare verso il {day(nxt.isoformat())}"), ok))
+    if n := db.execute("SELECT COUNT(*) FROM tx WHERE category IS NULL").fetchone()[0]:
+        out.append(("label", "Da categorizzare", f"{n} moviment{'o' if n == 1 else 'i'} senza categoria", False))
+    return sorted(out, key=lambda t: t[3])
+
+
 def mortgage_split(desc):
     """(capital, interest) of a mortgage instalment, from the bank wording, or None."""
     m = re.search(r"MUTUO IPOTECARIO.*?QUOTA CAPITALE : E\. ([\d.,]+) QUOTA INTERESSI : E\. ([\d.,]+)", desc)

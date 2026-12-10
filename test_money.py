@@ -215,4 +215,32 @@ for bad in (WATER.replace("TOTALE FATTURA 72,36", "TOTALE FATTURA 72,63"), WATER
         raise AssertionError("a bill that doesn't add up must not be imported")
     except ValueError:
         pass
+
+# what is still to load for last month (Panoramica checklist)
+import json
+from datetime import date
+db = money.connect()  # fresh, in memory
+db.execute("INSERT INTO files VALUES ('s1', '2026-10_nexi.pdf', 'Nexi *1234', 1)")
+db.executemany("INSERT INTO tx (id, date, description, amount, account) VALUES (?,?,?,?,?)",
+               [("t1", "2026-12-31", "Coop", -5, "Conto *0001"), ("t2", "2026-11-10", "Shop", -5, "PayPal"),
+                ("t3", "2026-03-01", "Bar", -2, "Hype")])  # Hype: quiet for months, no longer used
+db.executemany("INSERT INTO payslips VALUES (?,?)", [("a", json.dumps({"period": "2025-12", "kind": "tredicesima"})),
+                                                    ("b", json.dumps({"period": "2026-11", "kind": "mese"}))])
+db.execute("INSERT INTO bills VALUES ('w', ?)", (json.dumps(dict(kind="acqua", start="2026-05-28", end="2026-08-21", issued="2026-09-02", qty=11)),))
+t = money.todo(db, date(2027, 1, 10))
+got = {what: (note, ok) for _, what, note, ok in t}
+assert got["Carta Nexi"] == ("manca l'estratto di novembre e dicembre", False), got
+assert got["Busta paga"] == ("manca la busta di dicembre e la tredicesima", False), got
+assert got["Conto *0001"][1] and not got["PayPal"][1] and "Hype" not in got, got
+assert got["Bolletta acqua"] == ("l'ultima arriva al 21 ago · la prossima doveva arrivare verso il 27 nov", False), got
+assert [ok for *_, ok in t] == sorted(ok for *_, ok in t)  # missing first
+got = {what: ok for _, what, _, ok in money.todo(db, date(2026, 12, 1))}
+assert got["Busta paga"] and not got["Carta Nexi"] and got["Bolletta acqua"], got  # no 13th in November; water not due yet
+
+# every page builds on an empty database (a new user), without a window
+import app
+app.SESSION["imported"] = {}  # don't read the real data folder into the test database
+for page in app.PAGES:
+    out = app.render(page, {"c": "Casa"} if page == "categoria" else {})
+    assert "Traceback" not in out, (page, out[-800:])
 print("ok")
