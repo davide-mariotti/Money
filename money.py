@@ -136,7 +136,7 @@ DEFAULT_RULES = {
     "unicoop": "Alimentari > Supermercato", "esselunga": "Alimentari > Supermercato",
     "conad": "Alimentari > Supermercato", "carrefour": "Alimentari > Supermercato",
     "lidl": "Alimentari > Supermercato", "eurospin": "Alimentari > Supermercato",
-    "burgerking": "Ristorazione > Fast food", "mcdonald": "Ristorazione > Fast food",
+    "burgerking": "Ristorazione > Fast food", "mcdonald": "Ristorazione > Fast food", "poscomcd": "Ristorazione > Fast food",
     "deliveroo": "Ristorazione > Delivery", "glovo": "Ristorazione > Delivery", "justeat": "Ristorazione > Delivery",
     "steam": "Svago > Videogiochi", "playstation": "Svago > Videogiochi", "nintendo": "Svago > Videogiochi",
     "netflix": "Abbonamenti > Streaming", "spotify": "Abbonamenti > Streaming", "disneyplus": "Abbonamenti > Streaming",
@@ -550,6 +550,26 @@ def name_revolut(text):
     return f"revolut/{last4}_{parse_revolut(text)[1][-1][0]}_revolut.csv"
 
 
+def parse_revolut_app(text, path=None):
+    """Revolut CSV exported from the app: completed EUR rows of the current account ('Attuale'), dated on completion
+    like the consolidated statement (so overlapping exports of either kind don't duplicate). Checked row by row
+    against the running balance (amount - fee)."""
+    out, balance = [], None
+    for r in csv.DictReader(text.lstrip("\ufeff").splitlines()):
+        if r["Prodotto"] != "Attuale" or r["State"] != "COMPLETATO" or r["Valuta"] != "EUR":
+            continue
+        amt, bal = round(float(r["Importo"]) - float(r["Costo"]), 2), float(r["Saldo"])
+        if balance is not None and abs(balance + amt - bal) > .005:
+            raise ValueError(f"saldo non quadra al {r['Data di completamento'][:10]}: {balance} + {amt} != {bal}")
+        balance = bal
+        out.append((r["Data di completamento"][:10], r["Descrizione"], amt))
+    return "Revolut", out, (out[-1][0], balance)
+
+
+def name_revolut_app(text):
+    return f"revolut/{parse_revolut_app(text)[1][-1][0]}_app_revolut.csv"
+
+
 NUM = r"-?\d{1,3}(?:\.\d{3})*,\d+"
 
 
@@ -715,6 +735,7 @@ PARSERS = [  # (detect, parse, canonical file name)
     (lambda t: "HYPE" in t and "Lista movimenti" in t, parse_hype, name_hype),
     (lambda t: t.lstrip("﻿").startswith("Data Op.;Data Val.;Causale;Descrizione;Importo"), parse_conto_csv, name_conto_csv),
     (lambda t: "Revolut" in t and "Riepilogo delle transazioni" in t, parse_revolut, name_revolut),
+    (lambda t: t.lstrip("\ufeff").startswith("Tipo,Prodotto,Data di inizio,Data di completamento,"), parse_revolut_app, name_revolut_app),
     (lambda t: "Zucchetti" in t and "NETTOsDELsMESE" in t, parse_busta, name_busta),
     (lambda t: "Eni Plenitude" in t and ("La mia bolletta" in t or "Bolletta Numero Cliente" in t), parse_eni, name_eni),
     (lambda t: "ACQUE SPA" in t and "TOTALE FATTURA" in t, parse_acque, name_acque),
@@ -1033,12 +1054,15 @@ def pace(db, months=12):
     return (round(sum(v for _, v in rows) / len(rows), 2), len(rows)) if rows else (0.0, 0)
 
 
-FETCH = {"Conto": "scarica la Lista movimenti (CSV)", "PayPal": "esporta l'attività (CSV)",
-         "Revolut": "scarica l'estratto (CSV)", "Hype": "scarica la lista movimenti (PDF)"}
+FETCH = {"Conto": ("scarica la Lista movimenti (CSV)", "https://nowbanking.credit-agricole.it/#/accounts"),
+         "PayPal": ("esporta l'attività (CSV)", "https://www.paypal.com/reports/dlog"),
+         "Revolut": ("scarica l'estratto (CSV)", None), "Hype": ("scarica la lista movimenti (PDF)", None)}
+STATEMENTS = "https://nowbanking.credit-agricole.it/#/bank-documents"  # the account's quarterly statements
 
 
 def todo(db, today=None):
-    """What is still to load for Money to cover last month in full: [(icon, what, note, ok)], missing first.
+    """What is still to load for Money to cover last month in full: [(icon, what, note, ok, url)], missing first;
+    url = where to download the first missing file, if known.
     Card statements and payslips by month (plus the 13th/14th if one came the same month a year before), the account's
     quarterly statement, exports by how far they reach, bills by when the next one should have been issued.
     A source quiet for 4 months (an account no longer used, a replaced card) is left out."""
@@ -1061,7 +1085,7 @@ def todo(db, today=None):
     cards = sorted(n for n in files if n.endswith("_nexi.pdf"))
     if cards and cards[-1] >= gone[:7]:
         miss = [name(m) for m in after(cards[-1])]
-        out.append(("credit_card", "Carta Nexi", f"manca l'estratto di {both(miss)}" if miss else f"estratto di {name(month)} caricato", not miss))
+        out.append(("credit_card", "Carta Nexi", f"manca l'estratto di {both(miss)}" if miss else f"estratto di {name(month)} caricato", not miss, None))
     slips = [json.loads(d) for d, in db.execute("SELECT data FROM payslips")]
     monthly = sorted(s["period"] for s in slips if s["kind"] == "mese")
     if monthly and monthly[-1] >= gone[:7]:
@@ -1069,7 +1093,7 @@ def todo(db, today=None):
         extra = {s["kind"] for s in slips if s["period"] == f"{end.year - 1}-{end.month:02d}" and s["kind"] in ("tredicesima", "quattordicesima")}
         miss = ([f"la busta di {both([name(m) for m in after(monthly[-1])])}"] if after(monthly[-1]) else []) + \
                [f"la {k}" for k in sorted(extra) if (month, k) not in have]
-        out.append(("work", "Busta paga", f"manca {both(miss)}" if miss else f"busta di {name(month)} caricata", not miss))
+        out.append(("work", "Busta paga", f"manca {both(miss)}" if miss else f"busta di {name(month)} caricata", not miss, None))
     saved = {p.name: p.stat().st_mtime for p in DATA.rglob("*.csv")}
     for acc, last in db.execute("SELECT account, MAX(date) FROM tx WHERE account NOT LIKE 'Nexi%' GROUP BY account").fetchall():
         names = [n for n, in db.execute("SELECT name FROM files WHERE account=?", (acc,))]
@@ -1078,14 +1102,15 @@ def todo(db, today=None):
         reach = max([last] + [date.fromtimestamp(saved[n]).isoformat() for n in names if n in saved])
         if reach < gone:
             continue
-        miss = [] if reach >= end.isoformat() else [next((v for k, v in FETCH.items() if acc.startswith(k)), "caricali")]
+        miss = [] if reach >= end.isoformat() else [next((v for k, v in FETCH.items() if acc.startswith(k)), ("caricali", None))]
         if acc.startswith("Conto") and any(n.endswith("_conto.pdf") for n in names):
             q = end.month - end.month % 3  # last month of the last quarter that is over
             y, q = (end.year - 1, 4) if q == 0 else (end.year, q // 3)
             if f"{y}-Q{q}_conto.pdf" not in names:
-                miss.append(f"manca l'estratto del {q}° trimestre")
+                miss.append((f"manca l'estratto del {q}° trimestre", STATEMENTS))
         out.append(("payments" if acc == "PayPal" else "account_balance" if acc.startswith("Conto") else "account_balance_wallet",
-                    acc, " · ".join([f"movimenti fino al {day(reach)}"] + miss), not miss))
+                    acc, " · ".join([f"movimenti fino al {day(reach)}"] + [t for t, _ in miss]), not miss,
+                    next((u for _, u in miss if u), None)))
     bills = [json.loads(d) for d, in db.execute("SELECT data FROM bills")]
     for kind, ic in (("luce", "lightbulb"), ("gas", "local_fire_department"), ("acqua", "water_drop")):
         b = max((b for b in bills if b["kind"] == kind and b["qty"]), key=lambda b: b["end"], default=None)
@@ -1095,9 +1120,9 @@ def todo(db, today=None):
         nxt = i + (e - s) + timedelta(days=1)  # next period as long as this one, issued as long after its end
         ok = today < nxt + timedelta(days=7)
         out.append((ic, f"Bolletta {kind}", f"l'ultima arriva al {day(b['end'])} · la prossima "
-                    + (f"verso il {day(nxt.isoformat())}" if ok else f"doveva arrivare verso il {day(nxt.isoformat())}"), ok))
+                    + (f"verso il {day(nxt.isoformat())}" if ok else f"doveva arrivare verso il {day(nxt.isoformat())}"), ok, None))
     if n := db.execute("SELECT COUNT(*) FROM tx WHERE category IS NULL").fetchone()[0]:
-        out.append(("label", "Da categorizzare", f"{n} moviment{'o' if n == 1 else 'i'} senza categoria", False))
+        out.append(("label", "Da categorizzare", f"{n} moviment{'o' if n == 1 else 'i'} senza categoria", False, None))
     return sorted(out, key=lambda t: t[3])
 
 

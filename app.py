@@ -323,8 +323,9 @@ def rows(items):
         bar = f'<div class="bar"><i style="width:{max(share, .02):.0%}"></i></div>' if share is not None else ""
         inner = (f'<span class="ic ms">{ic}</span><div class="tx"><b>{html.escape(t)}</b><small>{html.escape(sub)}</small>'
                  f'{bar}</div><span class="amt">{amt}</span>')
-        out.append(f'<a class="row" href="{html.escape(href[0])}" target="_self" style="--c:{c}">{inner}'
-                   f'<span class="ms chev">chevron_right</span></a>'
+        web = href and href[0] and href[0].startswith("https:")
+        out.append(f'<a class="row" href="{html.escape(href[0])}" target="{"_blank" if web else "_self"}" style="--c:{c}">{inner}'
+                   f'<span class="ms chev">{"open_in_new" if web else "chevron_right"}</span></a>'
                    if href and href[0] else f'<div class="row" style="--c:{c}">{inner}</div>')
     ui.html("".join(out))
 
@@ -594,9 +595,10 @@ def todo_card():
             rows([("task_alt", GOOD, f"Money è allineato a fine {last}", " · ".join(t[1] for t in items), "", None)])
             return
         card_title(f"Per allineare Money a fine {last} {'manca 1 cosa' if n == 1 else f'mancano {n} cose'}",
-                   "clicca una voce per caricarla · le spunte verdi sono già dentro")
+                   "clicca una voce per scaricarla o caricarla · le spunte verdi sono già dentro")
         r = [("check_circle", GOOD, what, note, "", None) if ok else
-             (ic, WARN, what, note, "da fare", None, link(UNCAT) if what == UNCAT else "importa") for ic, what, note, ok in items]
+             (ic, WARN, what, note, "da fare", None, url or (link(UNCAT) if what == UNCAT else "importa"))
+             for ic, what, note, ok, url in items]
         for i, c in enumerate(ui.columns(2)):
             with c:
                 rows(r[i::2])

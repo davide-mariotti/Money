@@ -90,6 +90,21 @@ try:
     raise AssertionError("broken running balance must be refused")
 except ValueError:
     pass
+APP = '''Tipo,Prodotto,Data di inizio,Data di completamento,Descrizione,Importo,Costo,Valuta,State,Saldo
+Ricarica,Attuale,2026-01-10 09:00:00,2026-01-10 09:00:01,Ricarica di *1234,10.00,0.00,EUR,COMPLETATO,10.00
+Pagamento con carta,Attuale,2026-01-11 20:00:00,2026-01-12 05:00:00,Shop,-6.99,0.00,EUR,COMPLETATO,3.01
+Pagamento con carta,Attuale,2026-01-12 10:00:00,,Pending,-1.00,0.00,EUR,IN SOSPESO,
+Trasferimento,Risparmi,2026-01-12 11:00:00,2026-01-12 11:00:00,Savings,5.00,0.00,EUR,COMPLETATO,5.00
+Cambio,Attuale,2026-01-13 10:00:00,2026-01-13 10:00:00,Cambio in USD,-2.00,0.01,EUR,COMPLETATO,1.00
+'''  # app export: dated on completion, pending and savings rows left out, fee taken off
+assert money.parse_revolut_app("\ufeff" + APP) == ("Revolut", [("2026-01-10", "Ricarica di *1234", 10.0), ("2026-01-12", "Shop", -6.99),
+                                                    ("2026-01-13", "Cambio in USD", -2.01)], ("2026-01-13", 1.0))
+assert money.name_revolut_app(APP) == "revolut/2026-01-13_app_revolut.csv"
+try:
+    money.parse_revolut_app(APP.replace(",3.01", ",9.99"))
+    raise AssertionError("broken running balance must be refused")
+except ValueError:
+    pass
 assert money.mortgage_split("PAG.RATA N. 1 MUTUO IPOTECARIO QUOTA CAPITALE : E. 273,65 QUOTA INTERESSI : E. 234,00 "
                             "ALTRI ONERI : E. 4,75") == (273.65, 234.0)
 assert money.mortgage_split("PAG.RATA MUTUO CHIROGRAFARIO QUOTA CAPITALE : E. 23,16 QUOTA INTERESSI : E. 23,08-") is None
@@ -228,13 +243,14 @@ db.executemany("INSERT INTO payslips VALUES (?,?)", [("a", json.dumps({"period":
                                                     ("b", json.dumps({"period": "2026-11", "kind": "mese"}))])
 db.execute("INSERT INTO bills VALUES ('w', ?)", (json.dumps(dict(kind="acqua", start="2026-05-28", end="2026-08-21", issued="2026-09-02", qty=11)),))
 t = money.todo(db, date(2027, 1, 10))
-got = {what: (note, ok) for _, what, note, ok in t}
+got = {what: (note, ok) for _, what, note, ok, _ in t}
 assert got["Carta Nexi"] == ("manca l'estratto di novembre e dicembre", False), got
 assert got["Busta paga"] == ("manca la busta di dicembre e la tredicesima", False), got
 assert got["Conto *0001"][1] and not got["PayPal"][1] and "Hype" not in got, got
+assert next(x[4] for x in t if x[1] == "PayPal") == money.FETCH["PayPal"][1]  # where to download it
 assert got["Bolletta acqua"] == ("l'ultima arriva al 21 ago · la prossima doveva arrivare verso il 27 nov", False), got
-assert [ok for *_, ok in t] == sorted(ok for *_, ok in t)  # missing first
-got = {what: ok for _, what, _, ok in money.todo(db, date(2026, 12, 1))}
+assert [x[3] for x in t] == sorted(x[3] for x in t)  # missing first
+got = {what: ok for _, what, _, ok, _ in money.todo(db, date(2026, 12, 1))}
 assert got["Busta paga"] and not got["Carta Nexi"] and got["Bolletta acqua"], got  # no 13th in November; water not due yet
 
 # every page builds on an empty database (a new user), without a window
