@@ -1,4 +1,4 @@
-"""Builds Money's icons (assets/icon.png for Streamlit, assets/icon.ico for the exe) from the dm. app-icon template.
+"""Builds Money's icons (assets/icon.png for the README, assets/icon.ico for the exe) from the dm. app-icon template.
 
 Template (same for every app of mine): 512 rounded square (rx 112, like the dm. logo),
 one Lucide glyph in white, the app's own background colour, the dm. dot in the corner.
@@ -55,7 +55,6 @@ def render(svgs):
 
 
 for name, (bg, glyph) in ICONS.items():
-    (HERE / f"{name}.svg").write_text(svg(bg, glyph), encoding="utf-8")
     imgs = render([(svg(bg, glyph, small=px <= 24), px) for px in SIZES])
     imgs[-1].save(HERE / f"{name}.png")
     imgs[-1].save(HERE / f"{name}.ico", sizes=[(p, p) for p in SIZES], append_images=imgs[:-1])
